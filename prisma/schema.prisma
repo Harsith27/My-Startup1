@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  password      String
+  firstName     String
+  lastName      String
+  role          Role           @default(USER)
+  status        UserStatus     @default(ACTIVE)
+  profileImage  String?
+  collegeId     String?
+  emailVerified Boolean        @default(false)
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  lastLoginAt   DateTime?
+  bookmarks     Bookmark[]
+  events        Event[]
+  notifications Notification[]
+  registrations Registration[]
+  college       College?       @relation(fields: [collegeId], references: [id])
+  organizerRequest OrganizerRequest?
+
+  @@index([email])
+  @@index([role])
+  @@index([collegeId])
+  @@map("users")
+}
+
+model OrganizerRequest {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  organizationName String
+  description      String
+  website          String?
+  contactNumber    String
+  reason           String
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  createdAt        DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("organizer_requests")
+}
+
+model College {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  domain    String?  @unique
+  location  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events    Event[]
+  users     User[]
+
+  @@index([name])
+  @@index([domain])
+  @@map("colleges")
+}
+
+model Event {
+  id            String         @id @default(uuid())
+  title         String
+  description   String?
+  date          DateTime       // Main event date/time
+  venue         String         // Event location/venue
+  bannerUrl     String?        // Event banner image URL
+  capacity      Int?
+  isPaid        Boolean        @default(false)
+  status        EventStatus    @default(DRAFT)
+  organiserId   String         // Renamed from createdById for clarity
+  collegeId     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  publishedAt   DateTime?
+  bookmarks     Bookmark[]
+  college       College?       @relation(fields: [collegeId], references: [id])
+  organiser     User           @relation(fields: [organiserId], references: [id])
+  notifications Notification[]
+  registrations Registration[]
+
+  @@index([collegeId])
+  @@index([organiserId])
+  @@index([date])
+  @@index([status])
+  @@map("events")
+}
+
+model Registration {
+  id                 String             @id @default(uuid())
+  userId             String
+  eventId            String
+  status             RegistrationStatus @default(PENDING)
+  qrCode             String?            @unique
+  attendanceMarkedAt DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  event              Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([userId])
+  @@index([eventId])
+  @@index([qrCode])
+  @@index([status])
+  @@map("registrations")
+}
+
+model Bookmark {
+  id        String   @id @default(uuid())
+  userId    String
+  eventId   String
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([userId])
+  @@index([eventId])
+  @@map("bookmarks")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  eventId   String?
+  type      NotificationType
+  title     String
+  message   String
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  event     Event?           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([eventId])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model contact_messages {
+  id        String    @id
+  name      String
+  email     String
+  subject   String?
+  message   String
+  isRead    Boolean   @default(false)
+  repliedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([isRead])
+}
+
+model AdminRequest {
+  id          String              @id @default(uuid())
+  collegeName String
+  firstName   String              @default("Admin")
+  email       String              @unique
+  tempPassword String?
+  status      AdminRequestStatus  @default(PENDING)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([status])
+  @@index([email])
+  @@map("admin_requests")
+}
+
+enum Role {
+  SUPERADMIN
+  ADMIN
+  ORGANIZER
+  USER
+}
+
+enum UserStatus {
+  ACTIVE
+  PENDING
+  REJECTED
+  SUSPENDED
+}
+
+enum RegistrationStatus {
+  PENDING
+  CONFIRMED
+  ATTENDED
+  CANCELLED
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  EVENT_CREATED
+  EVENT_UPDATED
+  EVENT_CANCELLED
+  REGISTRATION_CONFIRMED
+  EVENT_REMINDER
+  GENERAL
+}
+
+enum AdminRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
