@@ -9,8 +9,8 @@ export interface UserRegisterPayload {
   profileImage?: string;
   role?: "USER" | "ORGANIZER";
   collegeId?: string;
+  collegeName?: string;
   organizationName?: string;
-  description?: string;
   contactNumber?: string;
   reason?: string;
 }
@@ -46,9 +46,15 @@ export async function registerUser(data: UserRegisterPayload) {
   const role = data.role ?? "USER";
 
   if (role === "ORGANIZER") {
-    if (!data.organizationName || !data.description || !data.contactNumber || !data.reason) {
-      throw new Error("Organizer details are required");
+    const organizerCollegeName = data.organizationName || data.collegeName;
+
+    if (!organizerCollegeName || !data.contactNumber || !data.reason) {
+      throw new Error("Organizer college details are required");
     }
+
+    const organizationName = organizerCollegeName;
+    const contactNumber = data.contactNumber;
+    const reason = data.reason;
 
     const organiserUser = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -69,16 +75,16 @@ export async function registerUser(data: UserRegisterPayload) {
           role: true,
           status: true,
           profileImage: true,
+          isProfileComplete: true,
         },
       });
 
       await tx.organizerRequest.create({
         data: {
           userId: user.id,
-          organizationName: data.organizationName,
-          description: data.description,
-          contactNumber: data.contactNumber,
-          reason: data.reason,
+          organizationName,
+          contactNumber,
+          reason,
         },
       });
 
@@ -90,12 +96,38 @@ export async function registerUser(data: UserRegisterPayload) {
       email: organiserUser.email,
       role: organiserUser.role,
       status: organiserUser.status,
+      isProfileComplete: organiserUser.isProfileComplete,
     });
 
     return { user: organiserUser, token };
   }
 
   // Create user
+  let resolvedCollegeId = data.collegeId || null;
+  const collegeName = data.collegeName?.trim();
+
+  if (!resolvedCollegeId && collegeName) {
+    const existingCollege = await prisma.college.findFirst({
+      where: {
+        name: {
+          equals: collegeName,
+          mode: "insensitive",
+        },
+      },
+      select: { id: true },
+    });
+
+    if (existingCollege) {
+      resolvedCollegeId = existingCollege.id;
+    } else {
+      const createdCollege = await prisma.college.create({
+        data: { name: collegeName },
+        select: { id: true },
+      });
+      resolvedCollegeId = createdCollege.id;
+    }
+  }
+
   const user = await prisma.user.create({
     data: {
       firstName: data.firstName,
@@ -105,7 +137,7 @@ export async function registerUser(data: UserRegisterPayload) {
       profileImage: data.profileImage || null,
       role: "USER",
       status: "ACTIVE",
-      collegeId: data.collegeId || null,
+      collegeId: resolvedCollegeId,
     },
     select: {
       id: true,
@@ -115,6 +147,7 @@ export async function registerUser(data: UserRegisterPayload) {
       role: true,
       status: true,
       profileImage: true,
+      isProfileComplete: true,
     },
   });
 
@@ -124,6 +157,7 @@ export async function registerUser(data: UserRegisterPayload) {
     email: user.email,
     role: user.role,
     status: user.status,
+    isProfileComplete: user.isProfileComplete,
   });
 
   return { user, token };
@@ -136,6 +170,17 @@ export async function loginUser(data: UserLoginPayload) {
   // Find user by email
   const user = await prisma.user.findUnique({
     where: { email: data.email },
+    select: {
+      id: true,
+      email: true,
+      password: true,
+      firstName: true,
+      lastName: true,
+      role: true,
+      status: true,
+      profileImage: true,
+      isProfileComplete: true,
+    },
   });
 
   if (!user) {
@@ -155,6 +200,7 @@ export async function loginUser(data: UserLoginPayload) {
     email: user.email,
     role: user.role,
     status: user.status,
+    isProfileComplete: user.isProfileComplete,
   });
 
   const { password, ...userWithoutPassword } = user;
@@ -193,7 +239,7 @@ export async function createOrganiser(
     throw new Error("Email already registered");
   }
 
-  // TODO: Generate temporary password
+  // Generate temporary password for admin-created organisers
   const tempPassword = Math.random().toString(36).slice(-8);
   const hashedPassword = await hashPassword(tempPassword);
 
@@ -219,7 +265,8 @@ export async function createOrganiser(
     },
   });
 
-  // TODO: Send email with temporary password
+  // Note: Email notification is sent separately through the approval workflow
+  // For direct admin-created organisers, consider implementing email notification here
 
   return organiser;
 }
@@ -270,9 +317,10 @@ export async function loginSuperadmin(
     // Generate JWT token for SUPERADMIN
     const token = await generateToken({
       userId: "SUPERADMIN",
-      email: process.env.SUPERADMIN_EMAIL || "superadmin@eventura.com",
+      email: process.env.SUPERADMIN_EMAIL || "myprojecthub27@gmail.com",
       role: "SUPERADMIN",
       status: "ACTIVE",
+      isProfileComplete: true,
     });
 
     return {

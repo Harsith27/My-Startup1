@@ -46,32 +46,10 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const approvedRequests = await prisma.adminRequest.findMany({
-      where: {
-        status: "APPROVED",
-        tempPassword: {
-          not: null,
-        },
-      },
-      select: {
-        email: true,
-        tempPassword: true,
-      },
-    });
-
-    const passwordByEmail = new Map(
-      approvedRequests.map((request) => [request.email, request.tempPassword])
-    );
-
-    const usersWithPasswords = adminUsers.map((admin) => ({
-      ...admin,
-      tempPassword: passwordByEmail.get(admin.email) || null,
-    }));
-
     return NextResponse.json(
       {
         success: true,
-        data: usersWithPasswords,
+        data: adminUsers,
         count: adminUsers.length,
       },
       { status: 200 }

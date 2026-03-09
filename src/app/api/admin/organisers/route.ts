@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const action = body?.action as string | undefined;
     const requestId = body?.requestId as string | undefined;
+    const collegeId = body?.collegeId as string | undefined;
 
     if (!action || !requestId) {
       return NextResponse.json(
@@ -84,7 +85,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "APPROVE") {
-      await approveOrganiser(requestId, user.id);
+      if (!collegeId) {
+        return NextResponse.json(
+          { success: false, message: "College selection is required for approval" },
+          { status: 400 }
+        );
+      }
+      await approveOrganiser(requestId, user.id, collegeId);
       return NextResponse.json(
         { success: true, message: "Organizer approved" },
         { status: 200 }

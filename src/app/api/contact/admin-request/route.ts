@@ -14,7 +14,8 @@ export async function POST(req: NextRequest) {
     const request = await submitAdminRequest(
       data.collegeName,
       data.firstName,
-      data.email
+      data.email,
+      data.password
     );
 
     return NextResponse.json(

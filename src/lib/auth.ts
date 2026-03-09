@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
+import type { JWTPayload as JoseJWTPayload } from "jose";
 import bcryptjs from "bcryptjs";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
@@ -12,11 +13,12 @@ const JWT_EXPIRATION = "7d";
 const COOKIE_NAME = "auth_token";
 
 // JWT Payload Interface
-export interface JWTPayload {
+export interface JWTPayload extends JoseJWTPayload {
   userId: string;
   email: string;
   role: "SUPERADMIN" | "ADMIN" | "ORGANIZER" | "USER";
   status: "ACTIVE" | "PENDING" | "REJECTED" | "SUSPENDED";
+  isProfileComplete: boolean;
 }
 
 export interface AuthUser {
@@ -27,6 +29,7 @@ export interface AuthUser {
   status: "ACTIVE" | "PENDING" | "REJECTED" | "SUSPENDED";
   profileImage?: string | null;
   collegeId?: string | null;
+  isProfileComplete: boolean;
 }
 
 // Generate JWT Token
@@ -46,7 +49,7 @@ export async function verifyToken(
 ): Promise<JWTPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload as JWTPayload;
+    return payload as unknown as JWTPayload;
   } catch (error) {
     return null;
   }
@@ -89,8 +92,9 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
         name: "SUPERADMIN",
         role: "SUPERADMIN" as const,
         status: "ACTIVE" as const,
-        profileImageUrl: "",
+        profileImage: "",
         collegeId: null,
+        isProfileComplete: true,
       };
     }
 
@@ -106,6 +110,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
         status: true,
         profileImage: true,
         collegeId: true,
+        isProfileComplete: true,
       },
     });
 
@@ -119,6 +124,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
       name: `${user.firstName} ${user.lastName}`.trim(),
     };
   } catch (error) {
+    console.error('[Auth] Error in getCurrentUser:', error);
     return null;
   }
 }

@@ -5,8 +5,6 @@ export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser();
 
-    console.log('[/api/auth/me] User from cookie:', user);
-
     if (!user) {
       return NextResponse.json(
         {

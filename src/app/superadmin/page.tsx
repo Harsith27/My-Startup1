@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
+import Footer from '@/components/Footer';
 
 interface AdminRequest {
   id: string;
@@ -18,7 +20,6 @@ interface AdminUser {
   email: string;
   firstName: string;
   lastName: string;
-  tempPassword?: string | null;
   isActive: boolean;
   createdAt: string;
   college?: {
@@ -35,11 +36,16 @@ export default function SuperAdminDashboard() {
   const [processing, setProcessing] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [activeTab, setActiveTab] = useState<'requests' | 'users'>('requests');
-  const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     checkAuth();
   }, []);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => setMessage(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
 
   const checkAuth = async () => {
     try {
@@ -91,13 +97,6 @@ export default function SuperAdminDashboard() {
     }
   };
 
-  const togglePasswordVisibility = (adminId: string) => {
-    setVisiblePasswords((prev) => ({
-      ...prev,
-      [adminId]: !prev[adminId],
-    }));
-  };
-
   const handleAction = async (requestId: string, action: 'approve' | 'reject') => {
     setProcessing(requestId);
     setMessage(null);
@@ -115,7 +114,7 @@ export default function SuperAdminDashboard() {
         if (action === 'approve') {
           setMessage({
             type: 'success',
-            text: `Admin account created! Password: ${data.data.temporaryPassword}`,
+            text: 'Admin account approved! The admin has been notified by email.',
           });
           await fetchAdminUsers();
         } else {
@@ -164,19 +163,21 @@ export default function SuperAdminDashboard() {
       <header className="sticky top-4 z-40">
         <div className="mx-auto w-full max-w-7xl px-6">
           <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/70 px-7 py-3.5 shadow-[0_20px_60px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18),inset_1px_0_0_rgba(255,255,255,0.12),inset_-1px_0_0_rgba(255,255,255,0.12)] backdrop-blur">
-            <Link href="/" className="flex items-center gap-3 text-lg font-medium hover:opacity-80 transition">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full border-strong text-neon">
-                E
-              </span>
-              <span className="font-display text-xl tracking-tight bg-gradient-to-r from-pink-400 via-red-500 to-orange-400 bg-clip-text text-transparent">
-                Eventura
-              </span>
+            <Link href="/" className="flex items-center hover:opacity-80 transition" aria-label="Home">
+              <Image
+                src="/branding/logo_dark_no_bg..svg"
+                alt="Eventura"
+                width={144}
+                height={36}
+                className="h-9 w-auto"
+                priority
+              />
             </Link>
             <div className="flex items-center gap-3">
               <span className="text-xs uppercase tracking-[0.2em] text-neon">SUPERADMIN</span>
               <button
                 onClick={handleLogout}
-                className="rounded-full border-thin px-4 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_2px_rgba(255,255,255,0.9)]"
+                className="rounded-full border-thin px-4 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
               >
                 Logout
               </button>
@@ -320,7 +321,6 @@ export default function SuperAdminDashboard() {
                       <th className="text-left py-4 px-4 text-sm font-medium text-soft uppercase tracking-[0.1em]">Name</th>
                       <th className="text-left py-4 px-4 text-sm font-medium text-soft uppercase tracking-[0.1em]">Email</th>
                       <th className="text-left py-4 px-4 text-sm font-medium text-soft uppercase tracking-[0.1em]">College</th>
-                      <th className="text-left py-4 px-4 text-sm font-medium text-soft uppercase tracking-[0.1em]">Temp Password</th>
                       <th className="text-left py-4 px-4 text-sm font-medium text-soft uppercase tracking-[0.1em]">Status</th>
                       <th className="text-left py-4 px-4 text-sm font-medium text-soft uppercase tracking-[0.1em]">Created</th>
                     </tr>
@@ -339,25 +339,6 @@ export default function SuperAdminDashboard() {
                         </td>
                         <td className="py-4 px-4 text-sm text-muted">
                           {admin.college?.name || '-'}
-                        </td>
-                        <td className="py-4 px-4 text-sm">
-                          <div className="flex items-center gap-2">
-                            <span className="text-muted">
-                              {admin.tempPassword
-                                ? (visiblePasswords[admin.id] ? admin.tempPassword : '••••••••')
-                                : '-'}
-                            </span>
-                            {admin.tempPassword && (
-                              <button
-                                type="button"
-                                onClick={() => togglePasswordVisibility(admin.id)}
-                                className="text-xs text-soft hover:text-neon transition"
-                                aria-label="Toggle password visibility"
-                              >
-                                👁️
-                              </button>
-                            )}
-                          </div>
                         </td>
                         <td className="py-4 px-4 text-sm">
                           <span className={`inline-block text-xs border rounded-full px-3 py-1 ${
@@ -380,6 +361,8 @@ export default function SuperAdminDashboard() {
           </div>
         )}
       </div>
+      
+      <Footer />
     </div>
   );
 }

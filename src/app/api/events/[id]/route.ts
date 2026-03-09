@@ -1,7 +1,7 @@
 // API Route: GET /api/events/[id] (get single), PUT (update), DELETE (delete)
 
 import { NextRequest, NextResponse } from 'next/server';
-import { UpdateEventSchema } from '@/lib/validations';
+import { updateEventSchema } from '@/lib/validations';
 import { getEventById, updateEvent, deleteEvent } from '@/services/event.service';
 
 // GET /api/events/[id] - Get single event
@@ -65,7 +65,7 @@ export async function PUT(
     const body = await request.json();
 
     // Validate input
-    const validated = UpdateEventSchema.safeParse(body);
+    const validated = updateEventSchema.safeParse(body);
 
     if (!validated.success) {
       return NextResponse.json(

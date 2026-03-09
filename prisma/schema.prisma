@@ -8,26 +8,28 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(uuid())
-  email         String         @unique
-  password      String
-  firstName     String
-  lastName      String
-  role          Role           @default(USER)
-  status        UserStatus     @default(ACTIVE)
-  profileImage  String?
-  collegeId     String?
-  emailVerified Boolean        @default(false)
-  isActive      Boolean        @default(true)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  lastLoginAt   DateTime?
-  bookmarks     Bookmark[]
-  events        Event[]
-  notifications Notification[]
-  registrations Registration[]
-  college       College?       @relation(fields: [collegeId], references: [id])
-  organizerRequest OrganizerRequest?
+  id                String         @id @default(uuid())
+  email             String         @unique
+  password          String
+  firstName         String
+  lastName          String
+  role              Role           @default(USER)
+  status            UserStatus     @default(ACTIVE)
+  profileImage      String?
+  collegeId         String?
+  emailVerified     Boolean        @default(false)
+  isActive          Boolean        @default(true)
+  isProfileComplete Boolean        @default(false)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  lastLoginAt       DateTime?
+  bookmarks         Bookmark[]
+  events            Event[]
+  notifications     Notification[]
+  registrations     Registration[]
+  college           College?       @relation(fields: [collegeId], references: [id])
+  organizerRequest  OrganizerRequest?
+  profile           Profile?
 
   @@index([email])
   @@index([role])
@@ -35,11 +37,35 @@ model User {
   @@map("users")
 }
 
+model Profile {
+  id            String    @id @default(uuid())
+  userId        String    @unique
+  firstName     String
+  lastName      String
+  whatsapp      String
+  gender        String?
+  dateOfBirth   DateTime
+  college       String
+  year          Int
+  branch        Branch
+  customBranch  String?
+  collegeId     String
+  city          String
+  state         String
+  country       String
+  profilePhoto  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("profiles")
+}
+
 model OrganizerRequest {
   id               String   @id @default(uuid())
   userId           String   @unique
   organizationName String
-  description      String
   website          String?
   contactNumber    String
   reason           String
@@ -69,30 +95,40 @@ model College {
 }
 
 model Event {
-  id            String         @id @default(uuid())
-  title         String
-  description   String?
-  date          DateTime       // Main event date/time
-  venue         String         // Event location/venue
-  bannerUrl     String?        // Event banner image URL
-  capacity      Int?
-  isPaid        Boolean        @default(false)
-  status        EventStatus    @default(DRAFT)
-  organiserId   String         // Renamed from createdById for clarity
-  collegeId     String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  publishedAt   DateTime?
-  bookmarks     Bookmark[]
-  college       College?       @relation(fields: [collegeId], references: [id])
-  organiser     User           @relation(fields: [organiserId], references: [id])
-  notifications Notification[]
-  registrations Registration[]
+  id                           String         @id @default(uuid())
+  eventCode                    String         @unique // 6-digit unique event code
+  title                        String
+  description                  String?
+  tags                         String?        // Comma-separated tags for event categorization
+  date                         DateTime       // Main event date/time
+  venue                        String         // Event location/venue
+  bannerUrl                    String?        // Event banner image URL
+  capacity                     Int?
+  isPaid                        Boolean        @default(false)
+  ticketPrice                  Decimal?       @db.Decimal(10, 2) // Price per ticket if paid
+  registrationType             String         @default("SOLO") // SOLO or TEAM
+  teamRequired                 Boolean        @default(false) // If true, team is required
+  minTeamSize                  Int            @default(1)
+  maxTeamSize                  Int            @default(5)
+  isLive                       Boolean        @default(false) // If true, event is currently running/live
+  customRegistrationFields     String?        @db.Text // JSON array of custom fields
+  status                       EventStatus    @default(DRAFT)
+  organiserId                  String         // Renamed from createdById for clarity
+  collegeId                    String?
+  createdAt                    DateTime       @default(now())
+  updatedAt                    DateTime       @updatedAt
+  publishedAt                  DateTime?
+  bookmarks                    Bookmark[]
+  college                      College?       @relation(fields: [collegeId], references: [id])
+  organiser                    User           @relation(fields: [organiserId], references: [id])
+  notifications                Notification[]
+  registrations                Registration[]
 
   @@index([collegeId])
   @@index([organiserId])
   @@index([date])
   @@index([status])
+  @@index([eventCode])
   @@map("events")
 }
 
@@ -102,6 +138,7 @@ model Registration {
   eventId            String
   status             RegistrationStatus @default(PENDING)
   qrCode             String?            @unique
+  customFieldsData   String?            @db.Text // JSON object with custom field responses
   attendanceMarkedAt DateTime?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -167,7 +204,7 @@ model AdminRequest {
   collegeName String
   firstName   String              @default("Admin")
   email       String              @unique
-  tempPassword String?
+  passwordHash String?
   status      AdminRequestStatus  @default(PENDING)
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
@@ -219,4 +256,20 @@ enum AdminRequestStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum Branch {
+  CSE
+  ECE
+  EEE
+  MECH
+  CIVIL
+  IT
+  AIDS
+  AIML
+  BBA
+  BCA
+  MBA
+  MCA
+  OTHER
 }

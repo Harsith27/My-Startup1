@@ -1,6 +1,13 @@
-import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
 import { OrganiserRegisterInput } from "@/lib/validations";
+import { prisma } from "@/lib/prisma";
+import { sendApprovalGrantedEmail, sendApprovalRequestEmail } from "@/lib/email";
+
+type TransactionClient = Parameters<typeof prisma.$transaction>[0] extends (
+  tx: infer T
+) => Promise<any>
+  ? T
+  : never;
 
 /**
  * Organiser self-registration (creates PENDING account)
@@ -17,7 +24,7 @@ export async function registerOrganiser(data: OrganiserRegisterInput) {
 
   const hashedPassword = await hashPassword(data.password);
 
-  const organiserUser = await prisma.$transaction(async (tx) => {
+  const organiserUser = await prisma.$transaction(async (tx: TransactionClient) => {
     const user = await tx.user.create({
       data: {
         firstName: data.firstName,
@@ -41,13 +48,20 @@ export async function registerOrganiser(data: OrganiserRegisterInput) {
       data: {
         userId: user.id,
         organizationName: data.organizationName,
-        description: data.description,
         contactNumber: data.contactNumber,
         reason: data.reason,
       },
     });
 
     return user;
+  });
+
+  await sendApprovalRequestEmail({
+    type: "ORGANIZER",
+    requesterName: `${organiserUser.firstName} ${organiserUser.lastName}`.trim(),
+    requesterEmail: organiserUser.email,
+    organizationName: data.organizationName,
+    reason: data.reason,
   });
 
   return organiserUser;
@@ -91,7 +105,7 @@ export async function getPendingOrganisers() {
   });
 }
 
-export async function approveOrganiser(requestId: string, reviewedBy: string) {
+export async function approveOrganiser(requestId: string, reviewedBy: string, collegeId?: string) {
   const request = await prisma.organizerRequest.findUnique({
     where: { id: requestId },
     include: { user: true },
@@ -105,10 +119,13 @@ export async function approveOrganiser(requestId: string, reviewedBy: string) {
     throw new Error("Organizer request is not pending");
   }
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx: TransactionClient) => {
     const user = await tx.user.update({
       where: { id: request.userId },
-      data: { status: "ACTIVE" },
+      data: { 
+        status: "ACTIVE",
+        collegeId: collegeId || null,
+      },
     });
 
     const updatedRequest = await tx.organizerRequest.update({
@@ -121,6 +138,15 @@ export async function approveOrganiser(requestId: string, reviewedBy: string) {
 
     return { user, request: updatedRequest };
   });
+
+  await sendApprovalGrantedEmail({
+    type: "ORGANIZER",
+    recipientEmail: result.user.email,
+    recipientName: `${result.user.firstName} ${result.user.lastName}`.trim(),
+    organizationName: request.organizationName,
+  });
+
+  return result;
 }
 
 export async function rejectOrganiser(requestId: string, reviewedBy: string) {
@@ -137,7 +163,7 @@ export async function rejectOrganiser(requestId: string, reviewedBy: string) {
     throw new Error("Organizer request is not pending");
   }
 
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx: TransactionClient) => {
     const user = await tx.user.update({
       where: { id: request.userId },
       data: { status: "REJECTED" },

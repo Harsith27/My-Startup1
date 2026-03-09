@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { createEventSchema, exploreEventsSchema } from "@/lib/validations";
 import { createEvent, getEvents } from "@/services/event.service";
+import { prisma } from "@/lib/prisma";
 
 // GET /api/events - Browse all events
 export async function GET(req: NextRequest) {
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
       page: searchParams.get("page") || "1",
       limit: searchParams.get("limit") || "20",
       search: searchParams.get("search") || undefined,
-      filter: searchParams.get("filter") as "upcoming" | "past" | undefined,
+      filter: searchParams.get("filter") || undefined,
       college: searchParams.get("college") || undefined,
     };
 
@@ -24,10 +25,20 @@ export async function GET(req: NextRequest) {
       collegeId: data.college,
     }, data.page, data.limit);
 
+    if (!result.success || !result.data) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: result.error || "Failed to fetch events",
+        },
+        { status: 500 }
+      );
+    }
+
     return NextResponse.json(
       {
         success: true,
-        data: result,
+        data: result.data,
       },
       { status: 200 }
     );
@@ -69,9 +80,51 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!user.collegeId) {
+    let organizerCollegeId = user.collegeId;
+
+    // Backfill missing organizer college for legacy approvals.
+    if (!organizerCollegeId) {
+      const latestRequest = await prisma.organizerRequest.findFirst({
+        where: { userId: user.id },
+        orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }],
+        select: { organizationName: true },
+      });
+
+      const collegeName = latestRequest?.organizationName?.trim();
+
+      if (collegeName) {
+        const existingCollege = await prisma.college.findFirst({
+          where: {
+            name: {
+              equals: collegeName,
+              mode: "insensitive",
+            },
+          },
+          select: { id: true },
+        });
+
+        const resolvedCollege =
+          existingCollege ||
+          (await prisma.college.create({
+            data: { name: collegeName },
+            select: { id: true },
+          }));
+
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { collegeId: resolvedCollege.id },
+        });
+
+        organizerCollegeId = resolvedCollege.id;
+      }
+    }
+
+    if (!organizerCollegeId) {
       return NextResponse.json(
-        { success: false, message: "User must belong to a college" },
+        {
+          success: false,
+          message: "User must belong to a college. Ask admin to re-approve with a college.",
+        },
         { status: 400 }
       );
     }
@@ -79,13 +132,23 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const data = createEventSchema.parse(body);
 
-    const event = await createEvent(data, user.id, user.collegeId);
+    const result = await createEvent(data, user.id, organizerCollegeId);
+
+    if (!result.success || !result.data) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: result.error || "Failed to create event",
+        },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json(
       {
         success: true,
         message: "Event created successfully",
-        data: { event },
+        data: { event: result.data },
       },
       { status: 201 }
     );

@@ -97,7 +97,6 @@ export async function POST(req: NextRequest) {
               role: result.admin.role,
               college: result.college,
             },
-            temporaryPassword: result.temporaryPassword,
           },
         },
         { status: 201 }

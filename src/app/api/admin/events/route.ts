@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
     const events = await prisma.event.findMany({
       select: {
         id: true,
+        eventCode: true,
         title: true,
         description: true,
         date: true,

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 
 export default function ContactAdminPage() {
   const router = useRouter();
@@ -10,10 +11,20 @@ export default function ContactAdminPage() {
     collegeName: '',
     firstName: '',
     email: '',
+    password: '',
   });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!error && !success) return;
+    const timer = window.setTimeout(() => {
+      setError('');
+      setSuccess(false);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [error, success]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({
@@ -38,7 +49,7 @@ export default function ContactAdminPage() {
 
       if (response.ok) {
         setSuccess(true);
-        setFormData({ collegeName: '', firstName: '', email: '' });
+        setFormData({ collegeName: '', firstName: '', email: '', password: '' });
       } else {
         setError(data.message || 'Failed to submit request');
       }
@@ -54,11 +65,15 @@ export default function ContactAdminPage() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-black/70 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
-          <Link href="/" className="flex items-center gap-3 text-lg font-medium hover:opacity-80 transition">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border-strong text-neon">
-              E
-            </span>
-            <span className="font-display text-xl tracking-tight">Eventura</span>
+          <Link href="/" className="flex items-center hover:opacity-80 transition" aria-label="Home">
+            <Image
+              src="/branding/logo_dark_no_bg..svg"
+              alt="Eventura"
+              width={144}
+              height={36}
+              className="h-9 w-auto"
+              priority
+            />
           </Link>
           <div className="flex items-center gap-3">
             <Link
@@ -120,7 +135,7 @@ export default function ContactAdminPage() {
                 )}
 
                 <div>
-                  <label htmlFor="collegeName" className="block text-sm text-muted mb-2">
+                  <label htmlFor="collegeName" className="block text-sm text-white mb-2">
                     College Name *
                   </label>
                   <input
@@ -136,7 +151,7 @@ export default function ContactAdminPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="firstName" className="block text-sm text-muted mb-2">
+                  <label htmlFor="firstName" className="block text-sm text-white mb-2">
                     Your First Name *
                   </label>
                   <input
@@ -152,7 +167,7 @@ export default function ContactAdminPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="email" className="block text-sm text-muted mb-2">
+                  <label htmlFor="email" className="block text-sm text-white mb-2">
                     Official Email Address *
                   </label>
                   <input
@@ -166,6 +181,23 @@ export default function ContactAdminPage() {
                     required
                   />
                   <p className="mt-2 text-xs text-soft">Use your official college email address</p>
+                </div>
+
+                <div>
+                  <label htmlFor="password" className="block text-sm text-white mb-2">
+                    Password *
+                  </label>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    placeholder="Create a secure password"
+                    className="w-full px-4 py-3 rounded-2xl bg-black/40 border-thin text-white placeholder:text-soft focus:outline-none focus:border-neon transition"
+                    required
+                  />
+                  <p className="mt-2 text-xs text-soft">At least 8 characters with a letter and a number</p>
                 </div>
 
                 <button

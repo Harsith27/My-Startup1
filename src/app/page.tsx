@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import Navbar from '@/components/Navbar';
 
 interface User {
@@ -11,15 +12,45 @@ interface User {
   email: string;
   role: string;
   status?: string;
+  isProfileComplete?: boolean;
 }
 
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeSection, setActiveSection] = useState<'about' | 'flow' | 'impact' | 'contact'>('about');
 
   useEffect(() => {
     checkAuth();
   }, []);
+
+  useEffect(() => {
+    if (loading || user) return;
+
+    const sections = ['about', 'flow', 'impact', 'contact'] as const;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+
+        if (visible?.target?.id) {
+          setActiveSection(visible.target.id as 'about' | 'flow' | 'impact' | 'contact');
+        }
+      },
+      {
+        threshold: [0.3, 0.5, 0.7],
+        rootMargin: '-20% 0px -55% 0px',
+      }
+    );
+
+    sections.forEach((id) => {
+      const element = document.getElementById(id);
+      if (element) observer.observe(element);
+    });
+
+    return () => observer.disconnect();
+  }, [loading, user]);
 
   const checkAuth = async () => {
     try {
@@ -43,43 +74,89 @@ export default function Home() {
       {/* Show authenticated navbar or public navbar */}
       {!loading && (
         user ? (
-          <Navbar user={user} />
+          <>
+            <Navbar user={user} />
+            {!user.isProfileComplete && 
+             (user.role !== 'ORGANIZER' || user.status === 'ACTIVE') && (
+              <div className="mx-auto w-full max-w-7xl px-6 mt-6">
+                <div className="rounded-xl bg-gradient-to-r from-neon/10 via-neon/5 to-transparent border border-neon/30 p-5 flex items-center gap-4 shadow-[0_0_20px_rgba(0,255,136,0.1)]">
+                  <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-neon/20 border border-neon/50">
+                    <svg className="w-6 h-6 text-neon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-semibold text-white mb-1">Complete Your Profile</p>
+                    <p className="text-sm text-muted">Add your details to unlock all features and get started</p>
+                  </div>
+                  <Link
+                    href="/complete-profile"
+                    className="px-5 py-2.5 rounded-lg bg-neon text-black font-semibold hover:bg-neon/90 transition-all hover:shadow-[0_0_20px_rgba(0,255,136,0.3)] text-sm whitespace-nowrap"
+                  >
+                    Complete Now
+                  </Link>
+                </div>
+              </div>
+            )}
+          </>
         ) : (
           <header className="sticky top-4 z-40">
             <div className="mx-auto w-full max-w-7xl px-6">
               <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/70 px-7 py-3.5 shadow-[0_20px_60px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18),inset_1px_0_0_rgba(255,255,255,0.12),inset_-1px_0_0_rgba(255,255,255,0.12)] backdrop-blur">
-                <Link href="/" className="flex items-center gap-3 text-lg font-medium hover:opacity-80 transition">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full border-strong text-neon">
-                    E
-                  </span>
-                  <span className="font-display text-xl tracking-tight bg-gradient-to-r from-pink-400 via-red-500 to-orange-400 bg-clip-text text-transparent">
-                    Eventura
-                  </span>
+                <Link href="/" className="flex items-center hover:opacity-80 transition" aria-label="Home">
+                  <Image
+                    src="/branding/logo_dark_no_bg..svg"
+                    alt="Eventura"
+                    width={144}
+                    height={36}
+                    className="h-9 w-auto"
+                    priority
+                  />
                 </Link>
-                <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
-                  <a className="transition hover:text-white" href="#about">
+                <nav className="hidden items-center gap-2 rounded-full border border-white/10 bg-black/50 px-2 py-1 text-sm md:flex">
+                  <a
+                    className={`rounded-full px-3 py-1.5 transition-all duration-300 ${
+                      activeSection === 'about' ? 'bg-white/10 text-white' : 'text-muted hover:text-white'
+                    }`}
+                    href="#about"
+                  >
                     About
                   </a>
-                  <a className="transition hover:text-white" href="#flow">
-                    Flow
-                  </a>
-                  <a className="transition hover:text-white" href="#impact">
+                  <a
+                    className={`rounded-full px-3 py-1.5 transition-all duration-300 ${
+                      activeSection === 'impact' ? 'bg-white/10 text-white' : 'text-muted hover:text-white'
+                    }`}
+                    href="#impact"
+                  >
                     Impact
                   </a>
-                  <a className="transition hover:text-white" href="#contact">
+                  <a
+                    className={`rounded-full px-3 py-1.5 transition-all duration-300 ${
+                      activeSection === 'flow' ? 'bg-white/10 text-white' : 'text-muted hover:text-white'
+                    }`}
+                    href="#flow"
+                  >
+                    Flow
+                  </a>
+                  <a
+                    className={`rounded-full px-3 py-1.5 transition-all duration-300 ${
+                      activeSection === 'contact' ? 'bg-white/10 text-white' : 'text-muted hover:text-white'
+                    }`}
+                    href="#contact"
+                  >
                     Contact
                   </a>
                 </nav>
                 <div className="flex items-center gap-3">
                   <Link
                     href="/login"
-                    className="rounded-full border-thin px-4 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_2px_rgba(255,255,255,0.9)]"
+                    className="rounded-full border-thin px-4 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
                   >
-                    Log in
+                    Sign In
                   </Link>
                   <Link
                     href="/register"
-                    className="rounded-lg border-strong bg-white/10 px-4 py-2 text-sm text-white transition hover:shadow-[0_0_0_2px_rgba(255,255,255,0.9)]"
+                    className="rounded-lg border-strong bg-white/10 px-4 py-2 text-sm text-white transition hover:shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
                   >
                     Register
                   </Link>
@@ -115,7 +192,7 @@ export default function Home() {
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link
                   href="/browse"
-                  className="group relative overflow-hidden rounded-full bg-gradient-to-r from-pink-500 via-red-500 to-orange-500 p-[2px] transition transform hover:scale-[1.02] hover:shadow-[0_0_0_2px_rgba(255,255,255,0.9),0_0_30px_rgba(236,72,153,0.5)]"
+                  className="group relative overflow-hidden rounded-full bg-gradient-to-r from-pink-500 via-red-500 to-orange-500 p-[2px] transition transform hover:scale-[1.02] hover:shadow-[0_0_0_1px_rgba(255,255,255,0.9),0_0_30px_rgba(236,72,153,0.5)]"
                 >
                   <span className="flex items-center gap-2 rounded-full bg-black px-5 py-2 text-sm text-white transition">
                     Browse Events
@@ -126,15 +203,30 @@ export default function Home() {
                 </Link>
                 <Link
                   href="/contact-admin"
-                  className="rounded-full border-thin px-5 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_2px_rgba(255,255,255,0.9)]"
+                  className="rounded-full border-thin px-5 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
                 >
                   Request Admin Access
                 </Link>
               </div>
               <div className="mt-8 flex flex-wrap gap-6 text-xs text-soft">
-                <span>✓ Role-based Access</span>
-                <span>✓ QR Attendance</span>
-                <span>✓ Smart Notifications</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  Role-based Access
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  QR Attendance
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  Secure Access
+                </span>
               </div>
             </div>
             <div className="flex-1">
@@ -363,7 +455,7 @@ export default function Home() {
                 {[
                   { label: "JWT Auth", value: "Secure token-based" },
                   { label: "QR Codes", value: "UUID-based tokens" },
-                  { label: "Email Alerts", value: "Automated notifications" },
+                  { label: "Email Alerts", value: "Automated updates" },
                   { label: "Approvals", value: "Multi-level workflow" },
                 ].map((item) => (
                   <div key={item.label} className="rounded-2xl bg-black/50 p-4">
@@ -402,16 +494,17 @@ export default function Home() {
       <footer className="bg-black/90 border-t border-white/10">
         <div className="mx-auto w-full max-w-7xl px-6 py-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <Link href="/" className="flex items-center gap-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border-strong text-neon">
-                E
-              </span>
-              <span className="font-display text-lg tracking-tight">Eventura</span>
+            <Link href="/" className="flex items-center" aria-label="Home">
+              <Image
+                src="/branding/logo_dark_no_bg..svg"
+                alt="Eventura"
+                width={128}
+                height={32}
+                className="h-8 w-auto"
+              />
             </Link>
             <div className="flex items-center gap-4 text-xs text-soft">
               <span>© 2026 Eventura</span>
-              <span className="hidden sm:inline">•</span>
-              <span>System Status: Live</span>
             </div>
             <div className="flex items-center gap-3 text-xs text-soft">
               <a className="hover:text-white transition" href="https://x.com" target="_blank" rel="noreferrer">X</a>

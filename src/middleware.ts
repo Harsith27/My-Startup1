@@ -17,6 +17,13 @@ const protectedRoutes = [
   '/organizer/dashboard',
   '/waiting-for-approval',
   '/request-rejected',
+  '/complete-profile',
+  '/events',
+  '/browse',
+  '/bookmarks',
+  '/notifications',
+  '/profile',
+  '/settings',
   '/api/events',
   '/api/users',
   '/api/registrations',
@@ -25,6 +32,7 @@ const protectedRoutes = [
   '/api/admin',
   '/api/organiser',
   '/api/organizer',
+  '/api/profile',
 ];
 
 // Define routes that are public (no auth required)
@@ -35,13 +43,24 @@ const publicRoutes = [
   '/api/auth/superadmin/login',
   '/api/organiser/register',
   '/api/organiser/status',
+  '/api/contact/admin-request',
+  '/api/colleges',
+];
+
+// Define routes that should be accessible even with incomplete profile
+const profileExemptRoutes = [
+  '/complete-profile',
+  '/api/profile/complete',
+  '/api/auth/logout',
+  '/api/auth/me', // Allow checking auth status
 ];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Check if the route is public
-  if (publicRoutes.some((route) => pathname.startsWith(route))) {
+  const isPublic = publicRoutes.some((route) => pathname.startsWith(route));
+  if (isPublic) {
     return NextResponse.next();
   }
 
@@ -92,7 +111,36 @@ export async function middleware(request: NextRequest) {
 
   const role = payload.role;
   const status = payload.status;
+  const isProfileComplete = payload.isProfileComplete ?? false;
   const isApiRoute = pathname.startsWith('/api');
+
+  // Check if profile completion is required
+  // Skip for admins, superadmins, and profile-exempt routes
+  const isProfileExempt = profileExemptRoutes.some((route) => pathname.startsWith(route));
+  if (
+    !isProfileComplete &&
+    !isProfileExempt &&
+    role !== 'SUPERADMIN' &&
+    role !== 'ADMIN'
+  ) {
+    // For organizers, only redirect if they are ACTIVE
+    if (role === 'ORGANIZER' && status !== 'ACTIVE') {
+      // Let pending/rejected organizers continue to their status pages
+    } else {
+      // Redirect to complete-profile page
+      if (isApiRoute) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Profile completion required',
+            redirect: '/complete-profile',
+          },
+          { status: 403 }
+        );
+      }
+      return NextResponse.redirect(new URL('/complete-profile', request.url));
+    }
+  }
 
   const roleRedirect = () => {
     if (role === 'ADMIN') return '/admin/dashboard';

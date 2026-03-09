@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 
 export default function SuperadminLoginPage() {
   const router = useRouter();
@@ -41,11 +42,15 @@ export default function SuperadminLoginPage() {
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-black/70 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
-          <Link href="/" className="flex items-center gap-3 text-lg font-medium hover:opacity-80 transition">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border-strong text-neon">
-              E
-            </span>
-            <span className="font-display text-xl tracking-tight">Eventura</span>
+          <Link href="/" className="flex items-center hover:opacity-80 transition" aria-label="Home">
+            <Image
+              src="/branding/logo_dark_no_bg..svg"
+              alt="Eventura"
+              width={144}
+              height={36}
+              className="h-9 w-auto"
+              priority
+            />
           </Link>
           <div className="flex items-center gap-3">
             <Link
@@ -79,7 +84,7 @@ export default function SuperadminLoginPage() {
               )}
 
               <div>
-                <label htmlFor="username" className="block text-sm text-muted mb-2">
+                <label htmlFor="username" className="block text-sm text-white mb-2">
                   Username
                 </label>
                 <input
@@ -94,7 +99,7 @@ export default function SuperadminLoginPage() {
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm text-muted mb-2">
+                <label htmlFor="password" className="block text-sm text-white mb-2">
                   Password
                 </label>
                 <input
@@ -126,7 +131,7 @@ export default function SuperadminLoginPage() {
 
           {/* Additional Info */}
           <div className="mt-6 text-center text-xs text-soft">
-            Admin-approved publishing · QR attendance · Smart notifications
+            Admin-approved publishing · QR attendance · Secure access
           </div>
         </div>
       </div>

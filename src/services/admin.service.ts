@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import { sendAdminPasswordEmail } from "@/lib/email";
+import { sendApprovalGrantedEmail, sendApprovalRequestEmail } from "@/lib/email";
 
 /**
  * Submit a request to become an admin for a college
@@ -8,7 +8,8 @@ import { sendAdminPasswordEmail } from "@/lib/email";
 export async function submitAdminRequest(
   collegeName: string,
   firstName: string,
-  email: string
+  email: string,
+  password: string
 ) {
   // Check if request already exists
   const existingRequest = await prisma.adminRequest.findUnique({
@@ -25,13 +26,22 @@ export async function submitAdminRequest(
   }
 
   // Create the request
+  const passwordHash = await bcrypt.hash(password, 10);
   const request = await prisma.adminRequest.create({
     data: {
       collegeName,
       firstName,
       email,
+      passwordHash,
       status: "PENDING",
     },
+  });
+
+  await sendApprovalRequestEmail({
+    type: "ADMIN",
+    requesterName: firstName,
+    requesterEmail: email,
+    collegeName,
   });
 
   return request;
@@ -73,6 +83,10 @@ export async function createAdminFromRequest(
     throw new Error("Request is not pending");
   }
 
+  if (!request.passwordHash) {
+    throw new Error("Admin request is missing a password");
+  }
+
   // Check if a user with this email already exists
   const existingUser = await prisma.user.findUnique({
     where: { email: request.email },
@@ -95,16 +109,11 @@ export async function createAdminFromRequest(
     });
   }
 
-  // Generate temporary password: firstName@123 or firstName@[3 random numbers]
-  const randomNumbers = Math.floor(100 + Math.random() * 900); // 3-digit number
-  const temporaryPassword = `${request.firstName}@${randomNumbers}`;
-  const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
-
   // Create admin user with firstName as provided, lastName as college name
   const adminUser = await prisma.user.create({
     data: {
       email: request.email,
-      password: hashedPassword,
+      password: request.passwordHash,
       firstName: request.firstName,
       lastName: request.collegeName,
       role: "ADMIN",
@@ -117,20 +126,18 @@ export async function createAdminFromRequest(
   // Update request status
   await prisma.adminRequest.update({
     where: { id: adminRequestId },
-    data: { status: "APPROVED", tempPassword: temporaryPassword },
+    data: { status: "APPROVED" },
   });
 
-  // Send email with password to admin
-  await sendAdminPasswordEmail(
-    request.email,
-    request.firstName,
-    request.collegeName,
-    temporaryPassword
-  );
+  await sendApprovalGrantedEmail({
+    type: "ADMIN",
+    recipientEmail: request.email,
+    recipientName: request.firstName,
+    collegeName: request.collegeName,
+  });
 
   return {
     admin: adminUser,
-    temporaryPassword,
     college,
   };
 }

@@ -3,6 +3,36 @@ import { CreateEventInput, UpdateEventInput } from "@/lib/validations";
 import { ServiceResponse, EventFilterInput } from "./types";
 
 /**
+ * Generate a unique 8-character event code (digits + lowercase letters)
+ */
+async function generateUniqueEventCode(): Promise<string> {
+  let attempts = 0;
+  const maxAttempts = 100;
+  const chars = '0123456789abcdefghijklmnopqrstuvwxyz';
+
+  while (attempts < maxAttempts) {
+    // Generate a random 8-character code
+    let code = '';
+    for (let i = 0; i < 8; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    
+    // Check if it already exists
+    const existing = await prisma.event.findUnique({
+      where: { eventCode: code },
+    });
+
+    if (!existing) {
+      return code;
+    }
+
+    attempts++;
+  }
+
+  throw new Error("Failed to generate unique event code after multiple attempts");
+}
+
+/**
  * Create a new event (ORGANIZER only)
  */
 export async function createEvent(
@@ -34,16 +64,27 @@ export async function createEvent(
       throw new Error("Event date must be in the future");
     }
 
+    // Generate unique event code
+    const eventCode = await generateUniqueEventCode();
+
     // Create event
     const event = await prisma.event.create({
       data: {
+        eventCode,
         title: data.title,
         description: data.description,
+        tags: data.tags,
         date: eventDate,
         venue: data.venue,
         capacity: data.capacity,
         bannerUrl: data.bannerUrl,
         isPaid: data.isPaid,
+        ticketPrice: data.ticketPrice,
+        registrationType: data.registrationType,
+        teamRequired: data.teamRequired,
+        minTeamSize: data.minTeamSize,
+        maxTeamSize: data.maxTeamSize,
+        customRegistrationFields: data.customRegistrationFields,
         organiserId,
         collegeId,
       },
@@ -127,6 +168,67 @@ export async function getEventById(eventId: string): Promise<ServiceResponse> {
     };
   } catch (error) {
     console.error('Get event by ID error:', error);
+    return {
+      success: false,
+      error: 'Failed to fetch event',
+    };
+  }
+}
+
+// Get Event by Event Code
+export async function getEventByCode(eventCode: string): Promise<ServiceResponse> {
+  try {
+    const event = await prisma.event.findUnique({
+      where: { eventCode },
+      include: {
+        organiser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            profile: {
+              select: {
+                profilePhoto: true,
+              },
+            },
+          },
+        },
+        college: {
+          select: {
+            id: true,
+            name: true,
+            location: true,
+          },
+        },
+        registrations: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
+        _count: {
+          select: {
+            registrations: true,
+            bookmarks: true,
+          },
+        },
+      },
+    });
+
+    if (!event) {
+      return {
+        success: false,
+        error: 'Event not found',
+      };
+    }
+
+    return {
+      success: true,
+      data: event,
+    };
+  } catch (error) {
+    console.error('Get event by code error:', error);
     return {
       success: false,
       error: 'Failed to fetch event',

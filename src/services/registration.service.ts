@@ -4,7 +4,11 @@ import crypto from "crypto";
 /**
  * Register user for event
  */
-export async function registerForEvent(userId: string, eventId: string) {
+export async function registerForEvent(
+  userId: string,
+  eventId: string,
+  customFieldsData?: Record<string, any>
+) {
   // Check event exists
   const event = await prisma.event.findUnique({
     where: { id: eventId },
@@ -33,7 +37,7 @@ export async function registerForEvent(userId: string, eventId: string) {
     where: { eventId, status: "CONFIRMED" },
   });
 
-  if (registrationCount >= event.capacity) {
+  if (event.capacity !== null && registrationCount >= event.capacity) {
     throw new Error("Event is full");
   }
 
@@ -45,9 +49,9 @@ export async function registerForEvent(userId: string, eventId: string) {
     data: {
       userId,
       eventId,
-      qrToken,
+      qrCode: qrToken,
       status: "CONFIRMED",
-      attendanceMarked: false,
+      customFieldsData: customFieldsData ? JSON.stringify(customFieldsData) : null,
     },
     include: {
       event: {
@@ -64,7 +68,8 @@ export async function registerForEvent(userId: string, eventId: string) {
     data: {
       userId,
       eventId,
-      title: "You're Registered ���",
+      type: "REGISTRATION_CONFIRMED",
+      title: "You're Registered",
       message: `You have successfully registered for ${event.title} on ${event.date.toDateString()}`,
     },
   });
@@ -82,6 +87,7 @@ export async function getUserRegistrations(userId: string) {
       event: {
         select: {
           id: true,
+          eventCode: true,
           title: true,
           date: true,
           venue: true,
@@ -94,6 +100,44 @@ export async function getUserRegistrations(userId: string) {
       event: { date: "desc" },
     },
   });
+}
+
+/**
+ * Get event registrations (organizer view)
+ */
+export async function getEventRegistrations(eventId: string, page = 1, limit = 50) {
+  const skip = (page - 1) * limit;
+
+  const [total, registrations] = await Promise.all([
+    prisma.registration.count({ where: { eventId } }),
+    prisma.registration.findMany({
+      where: { eventId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            profileImage: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+  ]);
+
+  return {
+    success: true,
+    data: {
+      total,
+      page,
+      limit,
+      registrations,
+    },
+  };
 }
 
 /**
@@ -119,7 +163,7 @@ export async function markAttendance(
 
   // Find registration
   const registration = await prisma.registration.findFirst({
-    where: { eventId, qrToken },
+    where: { eventId, qrCode: qrToken },
     include: {
       user: {
         select: { firstName: true, lastName: true, profileImage: true },
@@ -131,14 +175,14 @@ export async function markAttendance(
     throw new Error("Registration not found");
   }
 
-  if (registration.attendanceMarked) {
+  if (registration.attendanceMarkedAt) {
     throw new Error("Attendance already marked");
   }
 
   // Mark attendance
   const updated = await prisma.registration.update({
     where: { id: registration.id },
-    data: { attendanceMarked: true },
+    data: { attendanceMarkedAt: new Date() },
     include: {
       user: {
         select: { firstName: true, lastName: true, profileImage: true },

@@ -5,7 +5,7 @@ import { markAttendance } from "@/services/registration.service";
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const user = await getCurrentUser();
@@ -34,25 +34,34 @@ export async function POST(
     const body = await req.json();
     const data = verifyAttendanceSchema.parse(body);
 
-    // Parse QR data format: registrationId:qrToken
-    const [registrationId, qrToken] = data.qrData.split(":");
+    let qrToken = "";
 
-    if (!registrationId || !qrToken) {
+    // Support both legacy "registrationId:qrToken" and JSON QR payload format.
+    try {
+      const parsed = JSON.parse(data.qrData);
+      qrToken = parsed?.qrToken || "";
+    } catch {
+      const [, legacyToken] = data.qrData.split(":");
+      qrToken = legacyToken || "";
+    }
+
+    if (!qrToken) {
       return NextResponse.json(
         { success: false, message: "Invalid QR code format" },
         { status: 400 }
       );
     }
 
-    const result = await markAttendance(params.id, qrToken, user.id);
+    const { id } = await params;
+    const result = await markAttendance(id, qrToken, user.id);
 
     return NextResponse.json(
       {
         success: true,
         message: "Attendance marked successfully",
         data: {
-          userName: result.user.name,
-          userImage: result.user.profileImageUrl,
+          userName: `${result.user.firstName} ${result.user.lastName}`.trim(),
+          userImage: result.user.profileImage,
           eventTitle: result.event.title,
         },
       },

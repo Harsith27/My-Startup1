@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
+import Footer from '@/components/Footer';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -65,23 +67,31 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-ink text-white">
+    <div className="min-h-screen bg-ink text-white flex flex-col">
       {/* Header */}
       <header className="sticky top-4 z-40">
         <div className="mx-auto w-full max-w-7xl px-6">
           <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/70 px-7 py-3.5 shadow-[0_20px_60px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18),inset_1px_0_0_rgba(255,255,255,0.12),inset_-1px_0_0_rgba(255,255,255,0.12)] backdrop-blur">
-            <Link href="/" className="flex items-center gap-3 text-lg font-medium hover:opacity-80 transition">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full border-strong text-neon">
-                E
-              </span>
-              <span className="font-display text-xl tracking-tight bg-gradient-to-r from-pink-400 via-red-500 to-orange-400 bg-clip-text text-transparent">
-                Eventura
-              </span>
+            <Link href="/" className="flex items-center hover:opacity-80 transition" aria-label="Home">
+              <Image
+                src="/branding/logo_dark_no_bg..svg"
+                alt="Eventura"
+                width={144}
+                height={36}
+                className="h-9 w-auto"
+                priority
+              />
             </Link>
             <div className="flex items-center gap-3">
               <Link
+                href="/login"
+                className="rounded-full border-thin px-4 py-2 text-sm text-white bg-white/10 transition hover:shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
+              >
+                Sign In
+              </Link>
+              <Link
                 href="/register"
-                className="rounded-full border-thin px-4 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_2px_rgba(255,255,255,0.9)]"
+                className="rounded-full border-thin px-4 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
               >
                 Register
               </Link>
@@ -91,10 +101,10 @@ export default function LoginPage() {
       </header>
 
       {/* Main Content */}
-      <div className="flex items-center justify-center px-6 py-16">
+      <div className="flex-1 flex items-center justify-center px-6 py-16">
         <div className="w-full max-w-md">
           {/* Login Card */}
-          <div className="glass card-glow rounded-3xl border-strong p-8">
+          <div className="rounded-3xl border border-white/10 p-8 bg-black">
             <div className="text-center mb-8">
               <p className="text-xs uppercase tracking-[0.3em] text-soft">Welcome back</p>
               <h1 className="mt-3 text-3xl font-normal bg-gradient-to-r from-pink-400 via-red-500 to-orange-400 bg-clip-text text-transparent">
@@ -113,7 +123,7 @@ export default function LoginPage() {
               )}
 
               <div>
-                <label htmlFor="email" className="block text-sm text-muted mb-2">
+                <label htmlFor="email" className="block text-sm text-white mb-2">
                   Email address
                 </label>
                 <input
@@ -122,13 +132,13 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="your-email@college.edu"
-                  className="w-full px-4 py-3 rounded-2xl bg-black/40 border-thin text-white placeholder:text-soft focus:outline-none focus:border-neon transition"
+                  className="w-full px-4 py-3 rounded-2xl bg-black border border-white/10 text-white placeholder:text-soft focus:outline-none focus:border-neon transition"
                   required
                 />
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm text-muted mb-2">
+                <label htmlFor="password" className="block text-sm text-white mb-2">
                   Password
                 </label>
                 <input
@@ -137,7 +147,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full px-4 py-3 rounded-2xl bg-black/40 border-thin text-white placeholder:text-soft focus:outline-none focus:border-neon transition"
+                  className="w-full px-4 py-3 rounded-2xl bg-black border border-white/10 text-white placeholder:text-soft focus:outline-none focus:border-neon transition"
                   required
                 />
               </div>
@@ -145,7 +155,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 px-6 rounded-full border-strong bg-white/10 text-white font-medium transition hover:bg-white/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3 px-6 rounded-full border border-neon bg-black text-neon font-medium transition hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? 'Signing in...' : 'Sign in'}
               </button>
@@ -171,10 +181,12 @@ export default function LoginPage() {
 
           {/* Additional Info */}
           <div className="mt-6 text-center text-xs text-soft">
-            Admin-approved publishing · QR attendance · Smart notifications
+            Admin-approved publishing · QR attendance · Secure access
           </div>
         </div>
       </div>
+      
+      <Footer />
     </div>
   );
 }

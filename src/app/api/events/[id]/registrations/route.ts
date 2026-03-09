@@ -56,16 +56,6 @@ export async function GET(
     // Get event registrations
     const result = await getEventRegistrations(eventId, page, limit);
 
-    if (!result.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: result.error,
-        },
-        { status: 400 }
-      );
-    }
-
     return NextResponse.json(
       {
         success: true,

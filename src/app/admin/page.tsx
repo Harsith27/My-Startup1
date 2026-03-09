@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
 
 interface AdminStats {
   totalUsers: number;
@@ -23,6 +24,7 @@ interface User {
 
 interface Event {
   id: string;
+  eventCode?: string;
   title: string;
   status: string;
   _count: {
@@ -33,7 +35,6 @@ interface Event {
 interface OrganizerRequest {
   id: string;
   organizationName: string;
-  description: string;
   website?: string | null;
   contactNumber: string;
   reason: string;
@@ -47,6 +48,11 @@ interface OrganizerRequest {
   };
 }
 
+interface College {
+  id: string;
+  name: string;
+}
+
 export default function AdminDashboard() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -54,6 +60,10 @@ export default function AdminDashboard() {
   const [users, setUsers] = useState<User[]>([]);
   const [events, setEvents] = useState<Event[]>([]);
   const [organizerRequests, setOrganizerRequests] = useState<OrganizerRequest[]>([]);
+  const [colleges, setColleges] = useState<College[]>([]);
+  const [showCollegeModal, setShowCollegeModal] = useState(false);
+  const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [selectedCollegeId, setSelectedCollegeId] = useState<string>('');
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'events' | 'organizers'>('overview');
@@ -61,6 +71,12 @@ export default function AdminDashboard() {
   useEffect(() => {
     fetchAdminData();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === 'organizers') {
+      fetchColleges();
+    }
+  }, [activeTab]);
 
   const fetchAdminData = async () => {
     try {
@@ -121,22 +137,60 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleOrganizerAction = async (requestId: string, action: 'APPROVE' | 'REJECT') => {
+  const fetchColleges = async () => {
+    try {
+      const response = await fetch('/api/colleges');
+      if (response.ok) {
+        const data = await response.json();
+        setColleges(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to fetch colleges:', error);
+    }
+  };
+
+  const openCollegeModal = (requestId: string) => {
+    setSelectedRequestId(requestId);
+    setSelectedCollegeId('');
+    setShowCollegeModal(true);
+  };
+
+  const closeCollegeModal = () => {
+    setShowCollegeModal(false);
+    setSelectedRequestId(null);
+    setSelectedCollegeId('');
+  };
+
+  const handleOrganizerAction = async (requestId: string, action: 'APPROVE' | 'REJECT', collegeId?: string) => {
     setRequestsLoading(true);
     try {
       const response = await fetch('/api/admin/organisers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requestId, action }),
+        body: JSON.stringify({ requestId, action, collegeId }),
       });
-
       if (response.ok) {
         await fetchOrganizerRequests();
+        closeCollegeModal();
+      } else {
+        const errorData = await response.json();
+        alert(errorData.message || 'Failed to process request');
       }
     } catch (error) {
       console.error('Failed to process organizer request:', error);
+      alert('Failed to process request');
     } finally {
       setRequestsLoading(false);
+    }
+  };
+
+  const handleApproveWithCollege = () => {
+    if (!selectedCollegeId) {
+      alert('Please select a college');
+      return;
+    }
+    if (selectedRequestId) {
+      handleOrganizerAction(selectedRequestId, 'APPROVE', selectedCollegeId);
     }
   };
 
@@ -253,7 +307,7 @@ export default function AdminDashboard() {
               <tbody>
                 {users.map((u) => (
                   <tr key={u.id} className="border-b border-white/10 hover:bg-white/5">
-                    <td className="px-6 py-3">{u.name}</td>
+                    <td className="px-6 py-3">{u.firstName} {u.lastName}</td>
                     <td className="px-6 py-3 text-muted">{u.email}</td>
                     <td className="px-6 py-3">
                       <span className="inline-block px-2 py-1 text-xs rounded-full bg-neon/10 text-neon">
@@ -298,7 +352,7 @@ export default function AdminDashboard() {
                     <td className="px-6 py-3">{e._count.registrations}</td>
                     <td className="px-6 py-3">
                       <Link
-                        href={`/events/${e.id}`}
+                        href={`/events/${e.eventCode}`}
                         className="text-neon hover:underline text-sm"
                       >
                         View
@@ -317,7 +371,7 @@ export default function AdminDashboard() {
               <thead>
                 <tr className="border-b border-white/10">
                   <th className="px-6 py-3 text-left text-sm font-semibold">Organizer</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">Organization</th>
+                  <th className="px-6 py-3 text-left text-sm font-semibold">College</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Contact</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Reason</th>
                   <th className="px-6 py-3 text-left text-sm font-semibold">Actions</th>
@@ -339,7 +393,6 @@ export default function AdminDashboard() {
                       </td>
                       <td className="px-6 py-3">
                         <div className="font-medium">{request.organizationName}</div>
-                        <div className="text-xs text-muted">{request.description}</div>
                       </td>
                       <td className="px-6 py-3 text-sm text-muted">
                         {request.contactNumber}
@@ -350,7 +403,7 @@ export default function AdminDashboard() {
                       <td className="px-6 py-3">
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => handleOrganizerAction(request.id, 'APPROVE')}
+                            onClick={() => openCollegeModal(request.id)}
                             disabled={requestsLoading}
                             className="rounded-full border border-green-500/40 px-3 py-1 text-xs text-green-400 transition hover:bg-green-500/10 disabled:opacity-50"
                           >
@@ -373,6 +426,56 @@ export default function AdminDashboard() {
           </div>
         )}
       </main>
+
+      {/* College Selection Modal */}
+      {showCollegeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+          <div className="mx-4 w-full max-w-md rounded-lg border border-white/10 bg-ink p-6 shadow-2xl">
+            <h2 className="mb-4 text-xl font-semibold">Select College</h2>
+            <p className="mb-4 text-sm text-muted">
+              Choose which college this organizer belongs to
+            </p>
+            
+            <div className="mb-6">
+              <label htmlFor="college-select" className="mb-2 block text-sm font-medium">
+                College
+              </label>
+              <select
+                id="college-select"
+                value={selectedCollegeId}
+                onChange={(e) => setSelectedCollegeId(e.target.value)}
+                className="w-full rounded-md border border-white/10 bg-black/40 px-3 py-2 text-white focus:border-neon focus:outline-none focus:ring-1 focus:ring-neon"
+              >
+                <option value="">Select a college...</option>
+                {colleges.map((college) => (
+                  <option key={college.id} value={college.id}>
+                    {college.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={closeCollegeModal}
+                disabled={requestsLoading}
+                className="rounded-md border border-white/10 px-4 py-2 text-sm transition hover:bg-white/5 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleApproveWithCollege}
+                disabled={requestsLoading || !selectedCollegeId}
+                className="rounded-md bg-neon px-4 py-2 text-sm font-medium text-black transition hover:bg-neon/90 disabled:opacity-50"
+              >
+                {requestsLoading ? 'Approving...' : 'Approve'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Footer />
     </div>
   );
 }

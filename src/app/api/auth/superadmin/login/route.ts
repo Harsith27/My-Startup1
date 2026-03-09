@@ -27,9 +27,10 @@ export async function POST(req: NextRequest) {
     // Generate JWT token
     const token = await generateToken({
       userId: "SUPERADMIN",
-      email: process.env.SUPERADMIN_EMAIL || "superadmin@eventura.com",
+      email: process.env.SUPERADMIN_EMAIL || "myprojecthub27@gmail.com",
       role: "SUPERADMIN",
       status: "ACTIVE",
+      isProfileComplete: true,
     });
 
     // Set auth cookie

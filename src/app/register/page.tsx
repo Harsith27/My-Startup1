@@ -3,6 +3,15 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
+import Footer from '@/components/Footer';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -18,7 +27,6 @@ export default function RegisterPage() {
     collegeChoice: '',
     organizationChoice: '',
     organizationName: '',
-    description: '',
     contactNumber: '',
     reason: '',
   });
@@ -55,30 +63,10 @@ export default function RegisterPage() {
         role,
         organizationChoice: '',
         organizationName: '',
-        description: '',
         contactNumber: '',
         reason: '',
       };
     });
-  };
-
-  const handleOrganizationChoiceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    setFormData((prev) => ({
-      ...prev,
-      organizationChoice: value,
-      organizationName: value,
-    }));
-  };
-
-  const handleCollegeChoiceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    setFormData((prev) => ({
-      ...prev,
-      collegeChoice: value,
-      collegeId: value === 'OTHER' ? '' : value,
-      collegeName: value === 'OTHER' ? '' : prev.collegeName,
-    }));
   };
 
   useEffect(() => {
@@ -126,12 +114,7 @@ export default function RegisterPage() {
       }
 
       if (formData.organizationChoice === 'OTHER' && !formData.organizationName.trim()) {
-        setError('College or organization name is required');
-        return;
-      }
-
-      if (!formData.description.trim()) {
-        setError('College or organization description is required');
+        setError('College name is required');
         return;
       }
 
@@ -173,7 +156,6 @@ export default function RegisterPage() {
       // Add organization fields only for ORGANIZER role
       if (formData.role === 'ORGANIZER') {
         payload.organizationName = registerData.organizationName;
-        payload.description = registerData.description;
         payload.contactNumber = registerData.contactNumber;
         payload.reason = registerData.reason;
       }
@@ -181,7 +163,7 @@ export default function RegisterPage() {
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(registerData),
+        body: JSON.stringify(payload),
       });
 
       if (response.ok) {
@@ -206,47 +188,52 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-ink text-white">
+    <div className="min-h-screen bg-ink text-white flex flex-col">
       {/* Header */}
-      <header className="sticky top-4 z-40">
+      <header className="sticky top-4 z-40 relative">
+        <div className="pointer-events-none absolute -top-8 left-1/2 h-16 w-[120vw] -translate-x-1/2 bg-transparent blur-xl" />
         <div className="mx-auto w-full max-w-7xl px-6">
-          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/70 px-7 py-3.5 shadow-[0_20px_60px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18),inset_1px_0_0_rgba(255,255,255,0.12),inset_-1px_0_0_rgba(255,255,255,0.12)] backdrop-blur">
-            <Link href="/" className="flex items-center gap-3 text-lg font-medium hover:opacity-80 transition">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full border-strong text-neon">
-                E
-              </span>
-              <span className="font-display text-xl tracking-tight bg-gradient-to-r from-pink-400 via-red-500 to-orange-400 bg-clip-text text-transparent">
-                Eventura
-              </span>
+          <div className="relative flex items-center justify-between rounded-2xl border border-white/10 bg-black/70 px-7 py-3.5 shadow-[0_20px_60px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.18),inset_1px_0_0_rgba(255,255,255,0.12),inset_-1px_0_0_rgba(255,255,255,0.12)] backdrop-blur">
+            <Link href="/" className="flex items-center hover:opacity-80 transition" aria-label="Home">
+              <Image
+                src="/branding/logo_dark_no_bg..svg"
+                alt="Eventura"
+                width={144}
+                height={36}
+                className="h-9 w-auto"
+                priority
+              />
             </Link>
-            <div className="flex flex-1 items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleRoleSelect('USER')}
-                className={`rounded-full border px-4 py-2 text-xs font-medium uppercase tracking-[0.2em] transition ${
-                  formData.role === 'USER'
-                    ? 'border-white/30 text-white bg-white/10'
-                    : 'border-white/10 text-muted hover:text-white'
-                }`}
-              >
-                Student
-              </button>
-              <button
-                type="button"
-                onClick={() => handleRoleSelect('ORGANIZER')}
-                className={`rounded-full border px-4 py-2 text-xs font-medium uppercase tracking-[0.2em] transition ${
-                  formData.role === 'ORGANIZER'
-                    ? 'border-white/30 text-white bg-white/10'
-                    : 'border-white/10 text-muted hover:text-white'
-                }`}
-              >
-                Organiser
-              </button>
+            <div className="absolute left-1/2 hidden -translate-x-1/2 items-center md:flex">
+              <div className="flex items-center rounded-full border border-white/10 bg-white/5 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+                <button
+                  type="button"
+                  onClick={() => handleRoleSelect('USER')}
+                  className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                    formData.role === 'USER'
+                      ? 'bg-white/15 text-white shadow-[0_6px_18px_rgba(255,255,255,0.08)]'
+                      : 'text-muted hover:text-white'
+                  }`}
+                >
+                  Student
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRoleSelect('ORGANIZER')}
+                  className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                    formData.role === 'ORGANIZER'
+                      ? 'bg-white/15 text-white shadow-[0_6px_18px_rgba(255,255,255,0.08)]'
+                      : 'text-muted hover:text-white'
+                  }`}
+                >
+                  Organiser
+                </button>
+              </div>
             </div>
             <div className="flex items-center gap-3">
               <Link
                 href="/login"
-                className="rounded-full border-thin px-4 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_2px_rgba(255,255,255,0.9)]"
+                className="rounded-full border-thin px-4 py-2 text-sm text-muted transition hover:text-white hover:shadow-[0_0_0_1px_rgba(255,255,255,0.9)]"
               >
                 Log in
               </Link>
@@ -256,10 +243,10 @@ export default function RegisterPage() {
       </header>
 
       {/* Main Content */}
-      <div className="flex items-center justify-center px-6 py-10">
+      <div className="flex-1 flex items-center justify-center px-6 py-10">
         <div className="w-full max-w-md">
           {/* Register Card */}
-          <div className="glass card-glow rounded-3xl border-strong p-7">
+          <div className="rounded-3xl border border-white/10 p-7 bg-black">
             <div className="text-center mb-6">
               <h1 className="mt-3 text-3xl font-normal bg-gradient-to-r from-pink-400 via-red-500 to-orange-400 bg-clip-text text-transparent">
                 Create your account
@@ -276,34 +263,36 @@ export default function RegisterPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-center gap-2 md:hidden">
-                <button
-                  type="button"
-                  onClick={() => handleRoleSelect('USER')}
-                  className={`rounded-full border px-4 py-2 text-xs font-medium uppercase tracking-[0.2em] transition ${
-                    formData.role === 'USER'
-                      ? 'border-white/30 text-white bg-white/10'
-                      : 'border-white/10 text-muted hover:text-white'
-                  }`}
-                >
-                  Student
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRoleSelect('ORGANIZER')}
-                  className={`rounded-full border px-4 py-2 text-xs font-medium uppercase tracking-[0.2em] transition ${
-                    formData.role === 'ORGANIZER'
-                      ? 'border-white/30 text-white bg-white/10'
-                      : 'border-white/10 text-muted hover:text-white'
-                  }`}
-                >
-                  Organiser
-                </button>
+              <div className="flex items-center justify-center md:hidden">
+                <div className="flex items-center rounded-full border border-white/10 bg-white/5 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+                  <button
+                    type="button"
+                    onClick={() => handleRoleSelect('USER')}
+                    className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                      formData.role === 'USER'
+                        ? 'bg-white/15 text-white shadow-[0_6px_18px_rgba(255,255,255,0.08)]'
+                        : 'text-muted hover:text-white'
+                    }`}
+                  >
+                    Student
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRoleSelect('ORGANIZER')}
+                    className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                      formData.role === 'ORGANIZER'
+                        ? 'bg-white/15 text-white shadow-[0_6px_18px_rgba(255,255,255,0.08)]'
+                        : 'text-muted hover:text-white'
+                    }`}
+                  >
+                    Organiser
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="firstName" className="block text-sm text-muted mb-2">
+                  <label htmlFor="firstName" className="block text-sm text-white mb-2">
                     First name
                   </label>
                   <input
@@ -319,7 +308,7 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="lastName" className="block text-sm text-muted mb-2">
+                  <label htmlFor="lastName" className="block text-sm text-white mb-2">
                     Last name
                   </label>
                   <input
@@ -336,7 +325,7 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label htmlFor="email" className="block text-sm text-muted mb-2">
+                <label htmlFor="email" className="block text-sm text-white mb-2">
                   Email address
                 </label>
                 <input
@@ -352,7 +341,7 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm text-muted mb-2">
+                <label htmlFor="password" className="block text-sm text-white mb-2">
                   Password
                 </label>
                 <input
@@ -368,7 +357,7 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label htmlFor="confirmPassword" className="block text-sm text-muted mb-2">
+                <label htmlFor="confirmPassword" className="block text-sm text-white mb-2">
                   Confirm password
                 </label>
                 <input
@@ -386,32 +375,38 @@ export default function RegisterPage() {
               {formData.role === 'USER' && (
                 <>
                   <div>
-                    <label htmlFor="collegeId" className="block text-sm text-muted mb-2">
-                      College/Organisation
+                    <label htmlFor="collegeId" className="block text-sm text-white mb-2">
+                      College
                     </label>
-                    <select
-                      id="collegeId"
-                      name="collegeChoice"
+                    <Select
                       value={formData.collegeChoice || formData.collegeId}
-                      onChange={handleCollegeChoiceChange}
-                      className="w-full px-4 py-3 rounded-2xl bg-black/40 border-thin text-white focus:outline-none focus:border-neon transition"
-                      required
+                      onValueChange={(value) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          collegeChoice: value,
+                          collegeId: value === 'OTHER' ? '' : value,
+                          collegeName: value === 'OTHER' ? '' : prev.collegeName,
+                        }));
+                      }}
+                      disabled={collegesLoading}
                     >
-                      <option value="" disabled>
-                        {collegesLoading ? 'Loading colleges...' : 'Select your college'}
-                      </option>
-                      {colleges.map((college) => (
-                        <option key={college.id} value={college.id}>
-                          {college.name}
-                        </option>
-                      ))}
-                      <option value="OTHER">Other</option>
-                    </select>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder={collegesLoading ? 'Loading colleges...' : 'Select your college'} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {colleges.map((college) => (
+                          <SelectItem key={college.id} value={college.id}>
+                            {college.name}
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="OTHER">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   {formData.collegeChoice === 'OTHER' && (
                     <div>
-                      <label htmlFor="collegeName" className="block text-sm text-muted mb-2">
+                      <label htmlFor="collegeName" className="block text-sm text-white mb-2">
                         College name
                       </label>
                       <input
@@ -432,46 +427,36 @@ export default function RegisterPage() {
               {formData.role === 'ORGANIZER' && (
                 <div className="space-y-4">
                   <div>
-                    <label htmlFor="organizationChoice" className="block text-sm text-muted mb-2">
-                      College/Organisation
+                    <label htmlFor="organizationChoice" className="block text-sm text-white mb-2">
+                      College
                     </label>
-                    <select
-                      id="organizationChoice"
-                      name="organizationChoice"
+                    <Select
                       value={formData.organizationChoice}
-                      onChange={handleOrganizationChoiceChange}
-                      className="w-full px-4 py-3 rounded-2xl bg-black/40 border-thin text-white focus:outline-none focus:border-neon transition"
-                      required
+                      onValueChange={(value) => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          organizationChoice: value,
+                          organizationName: value,
+                        }));
+                      }}
+                      disabled={collegesLoading}
                     >
-                      <option value="" disabled>
-                        {collegesLoading ? 'Loading colleges...' : 'Select your college'}
-                      </option>
-                      {colleges.map((college) => (
-                        <option key={college.id} value={college.name}>
-                          {college.name}
-                        </option>
-                      ))}
-                      <option value="OTHER">Other</option>
-                    </select>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder={collegesLoading ? 'Loading colleges...' : 'Select your college'} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {colleges.map((college) => (
+                          <SelectItem key={college.id} value={college.name}>
+                            {college.name}
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="OTHER">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div>
-                    <label htmlFor="description" className="block text-sm text-muted mb-2">
-                      College / organization description
-                    </label>
-                    <textarea
-                      id="description"
-                      name="description"
-                      value={formData.description}
-                      onChange={handleChange}
-                      placeholder="Tell us about your college or organization"
-                      className="w-full min-h-[110px] px-4 py-3 rounded-2xl bg-black/40 border-thin text-white placeholder:text-soft focus:outline-none focus:border-neon transition"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="contactNumber" className="block text-sm text-muted mb-2">
+                    <label htmlFor="contactNumber" className="block text-sm text-white mb-2">
                       Contact number
                     </label>
                     <input
@@ -480,14 +465,14 @@ export default function RegisterPage() {
                       type="text"
                       value={formData.contactNumber}
                       onChange={handleChange}
-                      placeholder="+1 555 123 4567"
+                      placeholder="+91 9876543210"
                       className="w-full px-4 py-3 rounded-2xl bg-black/40 border-thin text-white placeholder:text-soft focus:outline-none focus:border-neon transition"
                       required
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="reason" className="block text-sm text-muted mb-2">
+                    <label htmlFor="reason" className="block text-sm text-white mb-2">
                       Why do you need organizer access?
                     </label>
                     <textarea
@@ -522,10 +507,12 @@ export default function RegisterPage() {
 
           {/* Additional Info */}
           <div className="mt-4 text-center text-xs text-soft">
-            Admin-approved publishing · QR attendance · Smart notifications
+            Admin-approved publishing · QR attendance · Secure access
           </div>
         </div>
       </div>
+      
+      <Footer />
     </div>
   );
 }
